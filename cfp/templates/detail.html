@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}{{ s.title or 'Submission' }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('index') }}">← All submissions</a></p>
+<div class="layout">
+  <section>
+    <h1>{{ s.title or '(no title)' }} <span class="muted idtag">#{{ s.id }}</span></h1>
+    <p class="muted">Received {{ s.received_at|date }} ·
+      {{ s.slot_length or 'no slot preference' }} ·
+      {{ s.audience or 'no audience given' }}{% if s.expertise %} · {{ s.expertise }}{% endif %}
+      {% if s.backup %} · <span class="badge">available as backup</span>{% endif %}</p>
+    <p>{% for t in s.tags %}<span class="badge">{{ t }}</span> {% endfor %}</p>
+
+    {% if s.warnings %}
+      <div class="flash warnbox"><strong>Parsing warnings:</strong> {{ s.warnings|join('; ') }}</div>
+    {% endif %}
+    {% if s.duplicates %}
+      <div class="flash warnbox"><strong>Possible duplicate</strong> (same speaker email or title):
+        {% for d in s.duplicates %}<a href="{{ url_for('detail', sid=d.id) }}">#{{ d.id }} {{ d.title }} ({{ d.received_at|date }})</a>{{ ', ' if not loop.last }}{% endfor %}
+      </div>
+    {% endif %}
+
+    <h2>Abstract</h2>
+    <p class="pre">{{ s.abstract or '–' }}</p>
+
+    {% if s.recording_url %}
+    <h2>Previous talk</h2>
+    <p>{% if s.recording_url|safe_url %}<a href="{{ s.recording_url|safe_url }}" target="_blank" rel="noopener noreferrer">{{ s.recording_url }}</a>{% else %}{{ s.recording_url }}{% endif %}</p>
+    {% endif %}
+
+    <h2>{{ 'Speakers' if s.speakers|length > 1 else 'Speaker' }}</h2>
+    {% for sp in s.speakers %}
+    <div class="speaker">
+      {% if sp.photo_path %}<img src="{{ url_for('photo', name=sp.photo_path) }}" alt="Photo of {{ sp.first_name }} {{ sp.last_name }}">
+      {% elif sp.photo_url %}<div class="nophoto">Photo not downloaded
+        {% if sp.photo_error %}<br><small>{{ sp.photo_error }}</small>{% endif %}
+        {% if sp.photo_url|safe_url %}<br><a href="{{ sp.photo_url|safe_url }}" target="_blank" rel="noopener noreferrer">open link</a>{% endif %}</div>
+      {% else %}<div class="nophoto">No photo</div>{% endif %}
+      <div>
+        <h3>{{ sp.first_name }} {{ sp.last_name }}</h3>
+        <p class="muted">{{ sp.role or '' }}{% if sp.role and sp.organisation %}, {% endif %}{{ sp.organisation or '' }}</p>
+        <p>{% if sp.email %}{{ sp.email }}{% endif %}{% if sp.phone %} · {{ sp.phone }}{% endif %}
+           {% if sp.linkedin|safe_url %} · <a href="{{ sp.linkedin|safe_url }}" target="_blank" rel="noopener noreferrer">LinkedIn</a>{% endif %}</p>
+        <p class="pre">{{ sp.bio or '' }}</p>
+      </div>
+    </div>
+    {% endfor %}
+
+    <details><summary class="muted">Raw email text</summary><pre class="raw">{{ s.raw_body }}</pre></details>
+  </section>
+
+  <aside>
+    <form method="post" action="{{ url_for('review', sid=s.id) }}" class="review">
+      <h2>Your review</h2>
+      <p class="score">{{ '%.1f'|format(s.score) if s.score is not none else '–' }} <span class="muted">/ {{ smax }}</span></p>
+      {% for key, label in criteria %}
+      <fieldset>
+        <legend>{{ label }}</legend>
+        {% for n in range(smin, smax + 1) %}
+          <label><input type="radio" name="{{ key }}" value="{{ n }}" {{ 'checked' if s[key] == n }}> {{ n }}</label>
+        {% endfor %}
+        <label class="muted"><input type="radio" name="{{ key }}" value="" {{ 'checked' if s[key] is none }}> –</label>
+      </fieldset>
+      {% endfor %}
+      <label>Comment on the rating<textarea name="comment" rows="3">{{ s.rating_comment or '' }}</textarea></label>
+      <label>Status
+        <select name="status">{% for st in statuses %}<option {{ 'selected' if st == s.status }}>{{ st }}</option>{% endfor %}</select>
+      </label>
+      <label>Notes<textarea name="notes" rows="3">{{ s.notes or '' }}</textarea></label>
+      <button type="submit">Save</button>
+    </form>
+  </aside>
+</div>
+{% endblock %}

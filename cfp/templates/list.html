@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block content %}
+<form class="filters" method="get">
+  <input type="search" name="q" value="{{ f.q }}" placeholder="Search title, abstract, speaker or #number…">
+  <select name="tag"><option value="">All tags</option>
+    {% for t in options.tags %}<option {{ 'selected' if t == f.tag }}>{{ t }}</option>{% endfor %}</select>
+  <select name="status"><option value="">Any status</option>
+    {% for s in statuses %}<option {{ 'selected' if s == f.status }}>{{ s }}</option>{% endfor %}</select>
+  <select name="expertise"><option value="">Any expertise</option>
+    {% for e in options.expertise %}<option {{ 'selected' if e == f.expertise }}>{{ e }}</option>{% endfor %}</select>
+  <select name="slot"><option value="">Any slot</option>
+    {% for e in options.slots %}<option {{ 'selected' if e == f.slot }}>{{ e }}</option>{% endfor %}</select>
+  <select name="backup">
+    <option value="">Backup: any</option>
+    <option value="yes" {{ 'selected' if f.backup == 'yes' }}>Backup: yes</option>
+    <option value="no" {{ 'selected' if f.backup == 'no' }}>Backup: no</option></select>
+  <select name="sort">
+    {% for v, label in [('received','Newest'),('score','Highest score'),('title','Title'),('speaker','Speaker')] %}
+    <option value="{{ v }}" {{ 'selected' if v == sort }}>Sort: {{ label }}</option>{% endfor %}</select>
+  <button type="submit">Apply</button>
+  <a href="{{ url_for('index') }}">Reset</a>
+</form>
+
+<p class="muted">{{ rows|length }} shown of {{ total }}</p>
+{% if total == 0 %}
+  <p>No submissions yet. Click <strong>Sync from Gmail</strong> (see the README for first-time setup).</p>
+{% endif %}
+<table>
+  <thead><tr><th>#</th><th>Title</th><th>Speaker(s)</th><th>Tags</th><th>Slot</th><th>Status</th><th>Score</th><th>Received</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td class="muted">{{ r.id }}</td>
+      <td><a href="{{ url_for('detail', sid=r.id) }}">{{ r.title or '(no title)' }}</a>
+        {% if r.duplicates %}<span class="badge warn" title="Shares a speaker email or title with submission(s) {{ r.duplicates|join(', ') }}">possible duplicate</span>{% endif %}
+        {% if r.warnings %}<span class="badge warn" title="The email could not be fully parsed">check parsing</span>{% endif %}
+        {% if r.backup %}<span class="badge">backup</span>{% endif %}</td>
+      <td>{{ r.speaker_names }}<div class="muted">{{ r.organisation or '' }}</div></td>
+      <td>{{ r.tag_list or '' }}</td>
+      <td>{{ r.slot_length or '' }}</td>
+      <td><span class="status s-{{ r.status }}">{{ r.status }}</span></td>
+      <td>{{ '%.1f'|format(r.score) if r.score is not none else '–' }}</td>
+      <td>{{ r.received_at|date }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
