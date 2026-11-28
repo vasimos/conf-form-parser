@@ -50,27 +50,42 @@ Other commands:
 - `python run.py reparse`: re-run the parser on stored emails after a parser change. Ratings, statuses and notes are kept.
 - Start from scratch: stop the app, delete the `data/` folder contents, sync again.
 
-## One-time Gmail setup (per collaborator)
+## Gmail access
 
-The app uses the Gmail API with your own Google Cloud credentials (free). These are never committed.
+The app reads your mailbox through the Gmail API with **read-only** access (`gmail.readonly`). Each person signs in with their own account, and their emails and sign-in token stay on their own machine.
 
-**If you have a Google Workspace account (for example your work or organisation account), use it for all of these steps.** It lets you choose the *Internal* audience, which means no test-user list, no "unverified app" warning and no weekly re-login. Everyone who runs the app must then be in the same Workspace organisation.
+The API needs an OAuth client file, `credentials.json`, in the project root (next to `run.py`). It is git-ignored and must never be committed.
+
+### If someone already set the project up: get `credentials.json` from them
+
+Ask the project owner for the file (through a private channel, not the repo), put it in the project root, then:
+
+1. Run the app and click **Sync from Gmail** (or run `python run.py sync`).
+2. A browser window opens. Sign in with **your own account** and approve read-only access.
+
+That creates your personal `token.json` in `data/`. Never share `token.json` or the `data/` folder: they give access to your mailbox and the submission data. The `credentials.json` file only identifies the app and contains no personal data, but if it ever leaks outside the group, the owner can reset its secret in the Cloud Console and hand out a new file.
+
+If the project uses the *Internal* audience (see below), only people in the same Google Workspace organisation can sign in.
+
+### If you are the first to set it up: create `credentials.json` (once per group)
+
+The app uses your own Google Cloud project (free). Only one person per group needs to do this.
+
+**If you have a Google Workspace account (work or organisation account), use it for all of these steps.** It lets you choose the *Internal* audience, which means no test-user list, no "unverified app" warning and no weekly re-login. Everyone who runs the app must then be in the same Workspace organisation.
 
 1. Go to <https://console.cloud.google.com/> signed in with that account and create a project (any name).
 2. **APIs & Services → Library**: enable the **Gmail API**.
 3. **APIs & Services → OAuth consent screen** (Google may call it "Google Auth Platform"): fill in the app name and your email, and choose **Internal** as the audience.
 4. **APIs & Services → Credentials → Create credentials → OAuth client ID → Desktop app**.
-5. Download the JSON and save it as `credentials.json` in the project root (next to `run.py`).
+5. Download the JSON and save it as `credentials.json` in the project root, then share it with your collaborators as described above.
 6. Run a sync and approve the access in the browser window that opens.
-
-The only scope requested is `gmail.readonly`.
 
 If you see "access blocked" or "admin approval required", ask a Workspace admin to allow the app under Admin console → Security → Access and data control → API controls.
 
 <details>
 <summary>Not on a Workspace account, or collaborators from other organisations? Use the External audience instead</summary>
 
-In step 3 choose **External** and, under **Audience / Test users**, add your own Gmail address. Google then shows an "unverified app" warning because it is your own app in testing mode; choose Advanced and continue. In testing mode the authorisation expires after about 7 days, after which the app simply asks you to sign in again.
+In step 3 choose **External** and, under **Audience / Test users**, add the Gmail address of everyone who will use the app. Google then shows an "unverified app" warning because it is your own app in testing mode; choose Advanced and continue. In testing mode the authorisation expires after about 7 days, after which the app simply asks you to sign in again.
 
 </details>
 
