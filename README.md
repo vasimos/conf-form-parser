@@ -104,7 +104,7 @@ Emails whose subject is exactly `New Tally Form Submission for Call for speakers
 
 ## Troubleshooting
 
-**Photo download fails with `SSLError` / "certificate not trusted".** Some company networks re-sign HTTPS traffic with their own certificate. The app uses your operating system's certificate store (via the `truststore` package), which normally fixes this; run `pip install -r requirements.txt` again if you installed before this was added. If it still fails, point Python at your company's CA file, then run `python run.py photos`:
+**Photo download fails with `SSLError` / "certificate not trusted".** Some company networks re-sign HTTPS traffic with their own certificate. The app uses your operating system's certificate store (via the `truststore` package), which normally fixes this. If it still fails, point Python at your company's CA file, then run `python run.py photos`:
 
 ```bash
 export REQUESTS_CA_BUNDLE=/path/to/company-ca.pem     # Windows (PowerShell): $env:REQUESTS_CA_BUNDLE="C:\path\company-ca.pem"
