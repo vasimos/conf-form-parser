@@ -99,6 +99,9 @@ def sync(log=print) -> dict:
     wanted = config.SUBJECT.strip().lower()
     stats = {"new": 0, "ignored": 0, "warnings": 0}
 
+    # Gmail lists newest first, but submission numbers are the database ids. Fetch every new message,
+    # then insert oldest first so the numbers follow the order the emails were received.
+    fetched = []
     for msg_id in _list_ids(service, f'subject:"{config.SUBJECT}"'):
         if msg_id in known:
             continue
@@ -108,9 +111,13 @@ def sync(log=print) -> dict:
             conn.execute("INSERT OR IGNORE INTO ignored_messages VALUES (?)", (msg_id,))
             stats["ignored"] += 1
             continue
+        fetched.append((int(msg["internalDate"]), msg_id, subject, msg))
+    fetched.sort(key=lambda t: (t[0], t[1]))
+
+    for internal_ms, msg_id, subject, msg in fetched:
         body, is_html, links = extract_body(msg)
         parsed = parse_email(body, is_html, links)
-        received = datetime.fromtimestamp(int(msg["internalDate"]) / 1000, tz=timezone.utc).isoformat(timespec="seconds")
+        received = datetime.fromtimestamp(internal_ms / 1000, tz=timezone.utc).isoformat(timespec="seconds")
         db.insert_submission(conn, message_id=msg_id, thread_id=msg.get("threadId"), received_at=received,
                              subject=subject, body=body, is_html=is_html, parsed=parsed, links=links)
         conn.commit()

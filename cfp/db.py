@@ -104,6 +104,37 @@ def insert_submission(conn, *, message_id, thread_id, received_at, subject, body
     return cur.lastrowid
 
 
+def renumber(conn) -> int:
+    """Renumber submissions 1..N in received order (ties: current number). Moves speakers, tags and
+    ratings along with them. Returns how many submissions got a new number."""
+    rows = conn.execute("SELECT id FROM submissions ORDER BY received_at, id").fetchall()
+    mapping = {r["id"]: i for i, r in enumerate(rows, start=1)}
+    changed = {old: new for old, new in mapping.items() if old != new}
+    if not changed:
+        return 0
+    conn.commit()
+    conn.execute("PRAGMA foreign_keys = OFF")  # the id is a primary key that other tables reference
+    try:
+        offset = max(mapping) + max(mapping.values()) + 1  # park ids out of the way: no UNIQUE clashes
+        tables = ("submissions", "speakers", "tags", "ratings")
+        cols = {"submissions": "id"}
+        cols.update({t: "submission_id" for t in tables[1:]})
+        conn.execute("BEGIN")
+        for t in tables:
+            conn.executemany(f"UPDATE {t} SET {cols[t]} = ? WHERE {cols[t]} = ?",
+                             [(old + offset, old) for old in changed])
+        for t in tables:
+            conn.executemany(f"UPDATE {t} SET {cols[t]} = ? WHERE {cols[t]} = ?",
+                             [(new, old + offset) for old, new in changed.items()])
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.execute("PRAGMA foreign_keys = ON")
+    return len(changed)
+
+
 def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 

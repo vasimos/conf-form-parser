@@ -75,3 +75,24 @@ def test_submission_number_shown_and_searchable(client):
     assert b"#3" in client.get("/s/3").data
     page = client.get("/?q=%232").data  # "#2"
     assert page.count(b"/s/2") >= 1 and b"/s/1\"" not in page
+
+
+def test_renumber_orders_by_received_and_keeps_data(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(config, "DB_PATH", tmp_path / "r.db")
+    conn = db.connect()
+    # Inserted newest first, like an old sync: ids 1,2,3 are in reverse chronological order.
+    for i, day in enumerate(["03", "02", "01"]):
+        db.insert_submission(conn, message_id=f"m{i}", thread_id="t", received_at=f"2026-11-{day}T10:00:00+00:00",
+                             subject=config.SUBJECT, body=S.SINGLE, is_html=False, parsed=parse_email(S.SINGLE))
+    db.save_review(conn, 1, "accepted", "", {"relevance": 5}, "")  # id 1 = received 03 Nov
+    conn.commit()
+    assert db.renumber(conn) == 2
+    rows = conn.execute("SELECT id, received_at FROM submissions ORDER BY id").fetchall()
+    assert [r["id"] for r in rows] == [1, 2, 3]
+    assert [r["received_at"][:10] for r in rows] == ["2026-11-01", "2026-11-02", "2026-11-03"]
+    assert conn.execute("SELECT status FROM submissions WHERE id=3").fetchone()[0] == "accepted"
+    assert conn.execute("SELECT relevance FROM ratings WHERE submission_id=3").fetchone()[0] == 5
+    assert conn.execute("SELECT COUNT(*) FROM speakers WHERE submission_id=3").fetchone()[0] >= 1
+    assert conn.execute("SELECT COUNT(*) FROM tags").fetchone()[0] > 0
+    assert db.renumber(conn) == 0

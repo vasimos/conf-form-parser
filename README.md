@@ -47,6 +47,7 @@ Other commands:
 - `python run.py sync`: import new submission emails (safe to repeat; already-imported emails are skipped).
 - `python run.py photos`: retry photo downloads and print the reason for any that fail (also shown on each submission's page).
 - `python run.py refetch`: download the stored emails from Gmail again and re-parse them (needed once after upgrading from the first version, so photo link addresses are picked up). Ratings, statuses and notes are kept.
+- `python run.py renumber`: renumber submissions 1..N in the order they were received. New syncs already number oldest first; run this once on a database created by an older version. Ratings, statuses and notes move with their submission, but numbers you wrote down earlier may change.
 - `python run.py reparse`: re-run the parser on stored emails after a parser change. Ratings, statuses and notes are kept.
 - Start from scratch: stop the app, delete the `data/` folder contents, sync again.
 
